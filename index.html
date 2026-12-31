@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Younes Zarou, a fan site</title>
+  <meta name="description" content="An unofficial fan site for Younes Zarou: where he is now, how his tricks work, his most watched videos and his story so far.">
+  <meta name="theme-color" content="#f4ecfd">
+  <meta property="og:title" content="Younes Zarou, a fan site">
+  <meta property="og:image" content="/media/portrait.jpg">
+  <link rel="icon" href="/media/wing-c.webp">
+  <link rel="preload" as="image" href="/media/portrait.jpg">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <nav id="island" aria-label="Sections">
+    <button id="island-toggle" aria-expanded="false" aria-controls="island-menu">
+      <img src="/media/portrait.jpg" alt="" width="28" height="28">
+      <span id="island-label">Younes Zarou</span>
+      <svg id="island-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" pathLength="1"/></svg>
+    </button>
+    <div id="island-menu" inert>
+      <a href="#lanka">Sri Lanka</a>
+      <a href="#tricks">The tricks</a>
+      <a href="#watched">Most watched</a>
+      <a href="#latest">Just posted</a>
+      <a href="#years">The years</a>
+      <a href="#beyond">Beyond the videos</a>
+      <a href="#follow">Follow him</a>
+    </div>
+  </nav>
+
+  <main>
+    <section id="top" data-label="Younes Zarou">
+      <div class="stick">
+        <h1 class="sr">Younes Zarou</h1>
+        <i data-perch class="p1"></i><i data-perch class="p2"></i><i data-perch class="p3"></i>
+        <div class="hero-copy">
+          <p>He films the trick, then shows you how it was done. <span id="hero-count">58.6</span> million people follow him on TikTok to see both.</p>
+          <div class="row">
+            <a class="btn solid" id="hero-where" href="#lanka">See where he is now</a>
+            <a class="btn glass" href="#tricks">How the tricks work</a>
+          </div>
+        </div>
+        <p class="hint">Tap anywhere to throw powder</p>
+      </div>
+    </section>
+
+    <section id="lanka" data-label="Sri Lanka" data-ink="dark">
+      <div class="stick">
+        <div class="lanka-copy">
+          <h2 data-powder id="lanka-title">He’s in Sri Lanka right now</h2>
+          <div id="stop-info" aria-live="polite"></div>
+        </div>
+        <div id="map"></div>
+        <div id="deck"><i data-perch></i></div>
+      </div>
+    </section>
+
+    <section id="trip" data-label="Sri Lanka" data-ink="dark" data-same>
+      <h3 data-powder>More from the trip</h3><i data-perch></i>
+      <div id="trip-row"></div>
+    </section>
+
+    <section id="tricks" data-label="The tricks">
+      <div class="tricks-copy">
+        <h2 data-powder>Drag to see how he did it</h2>
+        <div id="trick-list" role="radiogroup" aria-label="Choose a trick"></div>
+      </div>
+      <div id="compare">
+        <i data-perch class="p1"></i><i data-perch class="p2"></i>
+        <div class="frame">
+          <video muted loop playsinline preload="none"></video>
+          <img class="final" alt="">
+          <span class="tag l">Final photo</span><span class="tag r">On set</span>
+          <div class="handle" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+          <input type="range" min="0" max="100" value="50" step="0.1" aria-label="Reveal the set behind the final photo">
+        </div>
+      </div>
+    </section>
+
+    <section id="watched" data-label="Most watched">
+      <h2 data-powder>Ten of his most watched</h2><i data-perch></i>
+      <div id="flow" tabindex="0" role="group" aria-label="Most watched videos, use the left and right arrow keys"><ul></ul></div>
+      <div class="flow-info">
+        <button class="round" id="flow-prev" aria-label="Previous video"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <div aria-live="polite"><p class="num" id="flow-views"></p><p id="flow-title"></p></div>
+        <button class="round" id="flow-next" aria-label="Next video"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+    </section>
+
+    <section id="latest" data-label="Just posted">
+      <h2 data-powder>Just posted</h2><i data-perch></i>
+      <p class="sub" id="updated"></p>
+      <div id="latest-row" tabindex="0" role="group" aria-label="His newest videos"></div>
+    </section>
+
+    <section id="years" data-label="The years" data-ink="dark">
+      <div class="stick">
+        <h2 class="sr">The years so far</h2><i data-perch class="p1"></i><i data-perch class="p2"></i>
+        <div id="year" class="num" aria-hidden="true">2019</div>
+        <ol id="tunnel"></ol>
+      </div>
+    </section>
+
+    <section id="beyond" data-label="Beyond the videos">
+      <h2 data-powder>Beyond the videos</h2><i data-perch></i>
+      <div class="totals">
+        <p><b class="num" id="yt-views"></b>views on YouTube</p>
+        <p><b class="num" id="tt-likes"></b>likes on TikTok</p>
+      </div>
+      <ul id="projects"></ul>
+      <div class="news">
+        <h3 data-powder>In the news</h3>
+        <ul id="news-list"></ul>
+      </div>
+    </section>
+
+    <section id="follow" data-label="Follow him" data-ink="dark">
+      <h2 data-powder><span id="total">126</span> million follows across five apps</h2>
+      <p class="sub">Each icon is sized by how many people follow him there. Tap one to open his profile.</p>
+      <div id="apps"></div>
+      <div class="row more">
+        <a class="btn glass" target="_blank" rel="noopener" href="https://www.tiktok.com/@youneszar">TikTok in German,&nbsp;<span id="tt-de">7M</span></a>
+        <a class="btn glass" target="_blank" rel="noopener" href="https://www.snapchat.com/@youneszarou">Snapchat</a>
+        <a class="btn glass" target="_blank" rel="noopener" href="https://www.instagram.com/youniorsfc/">Youniors FC</a>
+        <a class="btn glass" target="_blank" rel="noopener" href="https://www.instagram.com/bakhirafc/">Bakhira FC</a>
+        <a class="btn glass" target="_blank" rel="noopener" href="https://www.instagram.com/atlasgames_mgmt/">Atlas Games</a>
+      </div>
+      <div class="contact">
+        <h3 data-powder>Work with him</h3>
+        <a id="mail" href="mailto:totally@atlasgames.de">totally@atlasgames.de</a>
+        <p>The business address from his YouTube channel. It goes to his management, not to this fan site.</p>
+        <div class="row"><a class="btn solid" href="mailto:totally@atlasgames.de">Write an email</a><button class="btn glass" id="copy" type="button">Copy address</button></div>
+      </div>
+    </section>
+
+    <section id="outro" data-label="Follow him" data-ink="dark" data-same>
+      <blockquote>
+        <p data-powder>If you can dream it, you can do it</p>
+        <cite>From his Instagram bio</cite>
+      </blockquote>
+      <i data-perch class="p1"></i><i data-perch class="p2"></i>
+      <footer>
+        <p>Made by a fan. This site is unofficial and isn’t run by or affiliated with Younes Zarou. The photos and videos are his and come from his public profiles. TikTok and YouTube numbers, new videos and news update automatically. The other counts are from December 2026.</p>
+        <a class="btn glass" href="#top">Back to the top</a>
+        <small>Made by <a href="https://eroxii.space" target="_blank" rel="noopener">eroxii.space</a></small>
+      </footer>
+    </section>
+  </main>
+
+  <div id="player" role="dialog" aria-modal="true" aria-label="Video" hidden>
+    <div class="veil"></div>
+    <div class="phone">
+      <video loop playsinline muted></video>
+      <button class="round close" aria-label="Close video"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="meta">
+        <p class="t"></p><p class="d"></p>
+        <a class="btn glass" target="_blank" rel="noopener">Watch with sound on TikTok</a>
+      </div>
+      <div class="bar"><i></i></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
