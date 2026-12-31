@@ -22,6 +22,16 @@ export const parseShort = s => { const m = String(s).match(/([\d.,]+)\s*([KMB]?)
 export const flagOf = s => { const m = s.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u); return m ? [...m[0]].map(c => String.fromCharCode(c.codePointAt(0) - 0x1F1E6 + 65)).join('') : null }
 export const cleanTitle = s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim() || 'New video'
 
+const SKIP = /verm[öo]gen|net worth|freundin|girlfriend|liebe dich|steckbrief|top-earning|imdb|polizei|police|detain|arrest|festgenommen/i
+/** Google shows each country different stories, so add to what we have instead of replacing it. Drops repeats, gossip, police stories and anything over a year old. */
+export const mergeNews = (next, prev, now = Date.now()) => {
+  const seen = new Set()
+  return [...next, ...prev]
+    .filter(n => /zarou|bianco/i.test(n.title) && !SKIP.test(n.title + n.source) && n.url.startsWith('https://') && now - new Date(n.date) < 366 * 864e5)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .filter(n => { const k = n.title.toLowerCase().replace(/[^a-z]/g, '').slice(0, 44); return !seen.has(k) && seen.add(k) }).slice(0, 10)
+}
+
 const tiktok = async name => {
   const h = await get(`https://www.tiktok.com/@${name}`)
   return { followers: +h.match(/"followerCount":(\d+)/)?.[1], likes: +h.match(/"heartCount":(\d+)/)?.[1] }
@@ -39,13 +49,10 @@ const videos = async () => {
 }
 const news = async () => {
   const feeds = await Promise.allSettled(['hl=de&gl=DE&ceid=DE:de', 'hl=en-IN&gl=IN&ceid=IN:en', 'hl=en&gl=GB&ceid=GB:en'].map(q => get(`https://news.google.com/rss/search?q=%22Younes+Zarou%22&${q}`)))
-  const gossip = /verm[öo]gen|net worth|freundin|girlfriend|liebe dich|steckbrief|top-earning|imdb/i, seen = new Set()
   return feeds.flatMap((f, k) => f.status !== 'fulfilled' ? [] : f.value.split('<item>').slice(1).map(i => {
     const source = tag(i, 'source'), title = tag(i, 'title')
     return { title: title.endsWith(' - ' + source) ? title.slice(0, -source.length - 3) : title, source, date: new Date(tag(i, 'pubDate')).toISOString(), url: tag(i, 'link'), lang: k ? 'en' : 'de' }
-  })).filter(n => /zarou|bianco/i.test(n.title) && !gossip.test(n.title + n.source) && n.url.startsWith('https://'))
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .filter(n => { const k = n.title.toLowerCase().replace(/[^a-z]/g, '').slice(0, 44); return !seen.has(k) && seen.add(k) }).slice(0, 10)
+  }))
 }
 
 export async function update(log = console.log) {
@@ -62,7 +69,7 @@ export async function update(log = console.log) {
     updated: new Date().toISOString(), counts,
     place: flagged ? { flag: flagOf(flagged.raw), date: flagged.date } : old.place,
     latest: vids?.length ? vids.map(({ raw, ...v }) => v) : old.latest,
-    news: press?.length ? press : old.news,
+    news: mergeNews(press ?? [], old.news),
   }
   await writeFile(FILE + '.tmp', JSON.stringify(live, null, 1)); await rename(FILE + '.tmp', FILE) // never leaves a half-written file
   log(`live.json updated (${names.map((n, i) => `${n}: ${res[i].status === 'fulfilled' ? 'ok' : 'kept old, ' + res[i].reason.message}`).join('; ')})`)
