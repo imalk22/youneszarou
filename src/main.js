@@ -26,10 +26,13 @@ const ago = d => { const s = (new Date(d) - Date.now()) / 1000, a = Math.abs(s);
 history.scrollRestoration = 'manual'
 
 /* ---------- scroll ---------- */
-const lenis = still ? null : new Lenis({ lerp: .1, anchors: false })
+// phones scroll natively: a scroll library makes the browser wait for script on every finger move
+const lenis = still || !fine ? null : new Lenis({ lerp: .1, anchors: false })
+document.documentElement.classList.toggle('touch', !fine)
+ScrollTrigger.config({ ignoreMobileResize: true })
 const goto = (el, now) => {
   const y = el.getBoundingClientRect().top + scrollY + (el.id === 'top' ? 0 : innerHeight * (el.querySelector('.stick') ? .12 : 0))
-  lenis ? lenis.scrollTo(y, { duration: 1.5, immediate: now, easing: t => t < .5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2 }) : scrollTo(0, y)
+  lenis ? lenis.scrollTo(y, { duration: 1.5, immediate: now, easing: t => t < .5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2 }) : scrollTo({ top: y, behavior: now || still ? 'instant' : 'smooth' })
 }
 
 /* ---------- markup from data ---------- */
@@ -96,19 +99,25 @@ function intro() {
 $('#island').classList.add('boot')
 
 // progress of a tall section with a sticky child, 0..1
-const scrub = (id, fn) => ScrollTrigger.create({ trigger: id, start: 'top top', end: 'bottom bottom', onUpdate: s => fn(s.progress), onRefresh: s => fn(s.progress) })
+const scrub = (id, fn, end = 'bottom bottom') => ScrollTrigger.create({ trigger: id, start: 'top top', end, onUpdate: s => fn(s.progress), onRefresh: s => fn(s.progress) })
 if (!still) {
-  scrub('#top', p => { heroP = clamp(0, 1, p * 1.04); setHero(); gsap.set('.hero-copy, .hint', { opacity: 1 - p * 3.4, y: -p * 160, pointerEvents: p > .2 ? 'none' : '' }) })
+  const narrow = matchMedia('(max-width: 760px)').matches // on phones the powder lasts until Sri Lanka rises into it
+  scrub('#top', p => { heroP = clamp(0, 1, p * 1.04); setHero(); gsap.set('.hero-copy, .hint', { opacity: 1 - p * 3.4, y: -p * 160, pointerEvents: p > .2 ? 'none' : '' }) }, narrow ? 'bottom 40%' : undefined)
   ScrollTrigger.create({ trigger: '#outro', start: 'top 70%', end: 'bottom bottom', onUpdate: s => fx.state.outro = 1 - s.progress, onRefresh: s => fx.state.outro = 1 - s.progress })
 } else fx.state.outro = 0
 
 /* ---------- headings settle out of powder ---------- */
+// split each heading only as it arrives: letters waiting off screen would be dozens of layers carried through every frame
 if (!still) document.fonts.ready.then(() => $$('[data-powder]').forEach(el => {
-  const slow = lite(), s = new SplitText(el, slow ? { type: 'words', wordsClass: 'ch' } : { type: 'words,chars', charsClass: 'ch' })
-  gsap.from(slow ? s.words : s.chars, {
-    opacity: 0, ...(slow ? {} : { filter: 'blur(16px)' }), x: () => gsap.utils.random(-70, 110), y: () => gsap.utils.random(-90, 60), rotation: () => gsap.utils.random(-50, 50), scale: () => gsap.utils.random(.4, 1.9),
-    duration: 1.25, ease: 'expo.out', stagger: { each: slow ? .06 : .018, from: 'random' }, scrollTrigger: { trigger: el, start: 'top 82%' }, onComplete: () => s.revert(),
-  })
+  el.style.opacity = 0
+  ScrollTrigger.create({ trigger: el, start: 'top 82%', once: true, onEnter() {
+    const slow = lite(), s = new SplitText(el, slow ? { type: 'words', wordsClass: 'ch' } : { type: 'words,chars', charsClass: 'ch' })
+    el.style.opacity = ''
+    gsap.from(slow ? s.words : s.chars, {
+      opacity: 0, ...(slow || !fine ? {} : { filter: 'blur(16px)' }), x: () => gsap.utils.random(-70, 110), y: () => gsap.utils.random(-90, 60), rotation: () => gsap.utils.random(-50, 50), scale: () => gsap.utils.random(.4, 1.9),
+      duration: 1.25, ease: 'expo.out', stagger: { each: slow ? .06 : .018, from: 'random' }, onComplete: () => s.revert(),
+    })
+  } })
 }))
 
 /* ---------- iOS-style rolling digits ---------- */
@@ -136,8 +145,8 @@ const queue = new Set()
 const start = v => v.play().then(() => v.classList.add('on')).catch(() => {})
 const play = v => { queue.add(v) }
 const stop = v => { queue.delete(v); v.pause(); v.classList.remove('on') }
-let rest = 0
-if (!still) setInterval(() => { rest = Math.abs(lenis.velocity) > .6 ? 0 : rest + 1; if (rest < 2 || !queue.size) return; const [v] = queue; queue.delete(v); start(v) }, 90)
+let rest = 0, wasY = 0
+if (!still) setInterval(() => { rest = Math.abs(scrollY - wasY) > 3 ? 0 : rest + 1; wasY = scrollY; if (rest < 2 || !queue.size) return; const [v] = queue; queue.delete(v); start(v) }, 90)
 // four clips decoding at once is heavy, so on slower machines they play on hover instead
 const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && !still && fx.tier < 1 ? play(e.target) : stop(e.target)), { threshold: .5 })
 $$('#trip-row .clip').forEach(c => { const v = $('video', c); seen.observe(v); c.onpointerenter = () => still || play(v); c.onpointerleave = () => fx.tier && stop(v) })
@@ -265,10 +274,10 @@ new IntersectionObserver(([e]) => { compareVideo.vis = e.isIntersecting; e.isInt
       // ease around each stop so every card gets a moment to be read
       const raw = i - at, d = Math.sign(raw) * Math.pow(Math.abs(raw), 1.7) * (Math.abs(raw) < 1 ? 1 : .9)
       const z = -d * 1050
-      const o = z > 0 ? clamp(0, 1, 1 - z / 430) : clamp(0, 1, 1.25 + z / 1500)
+      const o = z > 0 ? clamp(0, 1, 1 - z / (narrow ? 190 : 430)) : clamp(0, 1, narrow ? 1.1 + z / 560 : 1.25 + z / 1500) // no blur on phones, so the next card stays hidden until this one has gone
       el.style.visibility = o > .01 && z < 820 ? 'visible' : 'hidden'
       el.style.opacity = o; el.style.zIndex = 100 - i
-      el.style.filter = !lite() && o > .01 && Math.abs(d) > .12 ? `blur(${Math.min(8, Math.round(Math.abs(d) * 5) * 2)}px)` : 'none'
+      el.style.filter = fine && !lite() && o > .01 && Math.abs(d) > .12 ? `blur(${Math.min(8, Math.round(Math.abs(d) * 5) * 2)}px)` : 'none'
       el.style.transform = `translate3d(${narrow ? 0 : side[i] * innerWidth * .2}px, ${Math.sin(i * 2) * innerHeight * .03}px, ${z}px) rotateY(${narrow ? 0 : -side[i] * 9}deg)`
     })
     const i = clamp(0, n - 1, Math.round(at))
@@ -297,7 +306,7 @@ if (!still) gsap.from('#apps .ico', { scale: 0, duration: 1.3, ease: 'elastic.ou
     const y = scrollY, H = innerHeight
     let s = secs[0]
     for (const x of secs) { const b = fx.boxOf[x.id]; if (b.top - y < H * .5) s = x; x.toggleAttribute('data-asleep', !(b.top - y < H * .55 && b.bottom - y > H * .4)) }
-    ring.style.setProperty('--p', h ? (y / h).toFixed(3) : 0)
+    ring.style.setProperty('--p', h ? (y / h).toFixed(2) : 0)
     if (s.dataset.label !== now) {
       now = s.dataset.label; label.classList.add('swap')
       setTimeout(() => { label.textContent = now; label.classList.remove('swap') }, still ? 0 : 190)

@@ -39,12 +39,16 @@ function bakeNoise() {
 }
 
 // Quality steps. The scene starts at a guess for the graphics chip and steps down if frames run long.
-const TIERS = [{ dpr: 1.75, dust: 1, bg: 1 }, { dpr: 1.25, dust: .6, bg: .75 }, { dpr: 1, dust: .35, bg: .5 }, { dpr: .7, dust: .2, bg: .34 }]
+// Phones have few pixels to fill but dense screens, so they keep the portrait sharp and save elsewhere.
+const TIERS = small
+  ? [{ dpr: 2, dust: 1, bg: 1 }, { dpr: 1.75, dust: .7, bg: .75 }, { dpr: 1.5, dust: .45, bg: .5 }, { dpr: 1.4, dust: .25, bg: .4 }]
+  : [{ dpr: 1.75, dust: 1, bg: 1 }, { dpr: 1.25, dust: .6, bg: .75 }, { dpr: 1, dust: .35, bg: .5 }, { dpr: .7, dust: .2, bg: .34 }]
 
 export function createScene({ onReady, onTier }) {
   const nz = { value: bakeNoise() }
   const root = document.documentElement
-  let W = root.clientWidth, H = innerHeight
+  const view = document.getElementById('fx') // as tall as the screen with the address bar hidden, so it never resizes mid-scroll
+  let W = root.clientWidth, H = view.clientHeight
 
   /* ---------- background pigment ---------- */
   const secs = Object.keys(PIGMENT).map(id => document.getElementById(id)), N = secs.length
@@ -91,7 +95,7 @@ export function createScene({ onReady, onTier }) {
   const R = new THREE.WebGLRenderer({ canvas: document.getElementById('fx'), alpha: true, antialias: !small, powerPreference: 'high-performance' })
   R.outputColorSpace = THREE.LinearSRGBColorSpace
   const gpu = (() => { const g = R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '' })()
-  let tier = +(localStorage.getItem('tier') ?? (/swiftshader|basic render|llvmpipe/i.test(gpu) ? 3 : (navigator.hardwareConcurrency ?? 8) <= 4 || (navigator.deviceMemory ?? 8) <= 4 ? 2 : small || /intel|radeon\(tm\) graphics|vega/i.test(gpu) ? 1 : 0))
+  let tier = +(localStorage.getItem('tier') ?? (/swiftshader|basic render|llvmpipe/i.test(gpu) ? 3 : /apple/i.test(gpu) ? +small : (navigator.hardwareConcurrency ?? 8) <= 4 || (navigator.deviceMemory ?? 8) <= 4 ? 2 : small || /intel|radeon\(tm\) graphics|vega/i.test(gpu) ? 1 : 0))
   tier = Math.min(Math.max(tier || 0, 0), 3)
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 10, 6000)
   const load = new THREE.TextureLoader()
@@ -290,7 +294,7 @@ export function createScene({ onReady, onTier }) {
   let bgAt = -1, blank = false
   const state = { hero: 1, outro: 1 } // 1 = all powder, 0 = whole portrait
   function resize(full = true) {
-    W = root.clientWidth; H = innerHeight
+    W = root.clientWidth; H = view.clientHeight
     const q = TIERS[tier], k = q.bg * Math.min(1, 1600 / W), dpr = Math.min(devicePixelRatio, q.dpr)
     bgU.K.value = k; bgU.R.value.set(W, H); bgR.setPixelRatio(1); bgR.setSize(W * k, H * k, false); bgAt = -1
     pU.D.value = dpr; R.setPixelRatio(dpr); R.setSize(W, H, false); g.setDrawRange(0, COUNT * q.dust | 0)
@@ -324,7 +328,7 @@ export function createScene({ onReady, onTier }) {
     if (busy || !blank) R.render(scene, cam)
     blank = !busy
   }
-  addEventListener('resize', () => resize())
+  addEventListener('resize', () => { if (W !== root.clientWidth || H !== view.clientHeight) resize() })
   resize()
 
   Promise.all([load.loadAsync('./media/portrait.jpg'), load.loadAsync('./media/matte.jpg'), document.fonts.load(`800 100px "Inter Variable"`, 'Younes Zarou').catch(() => {})]).then(([m, k]) => {
@@ -338,15 +342,18 @@ export function createScene({ onReady, onTier }) {
     bgAt = -1; ready = performance.now(); onReady()
   }).catch(() => onReady()) // without the portrait the rest of the page still opens
 
-  // ponytail: only ever steps down, so a 30 Hz screen settles on the lightest tier. Step back up if that matters.
   const frames = []
+  let slowBefore = 0, settled = false
   let ready = Infinity
   const setTier = n => { tier = Math.min(3, n); try { localStorage.setItem('tier', tier) } catch {} frames.length = 0; onTier(tier); resize(false) }
   const govern = ms => {
-    if (document.hidden || ms > 90) return // a one-off hitch says nothing about steady speed
+    if (settled || document.hidden || ms > 90) return // a one-off hitch says nothing about steady speed
     if (frames.push(ms) < 50) return
     const mid = frames.sort((a, b) => a - b)[30]; frames.length = 0
-    if (mid > 20 && tier < 3 && !still) setTier(tier + 1)
+    if (mid <= 20 || still) return
+    // if the last step down didn't help, drawing isn't the bottleneck (or the phone caps itself at 30): undo it and stop
+    if (slowBefore && mid > slowBefore * .88) { settled = true; return setTier(tier - 1) }
+    if (tier < 3) { slowBefore = mid; setTier(tier + 1) }
   }
   onTier(tier)
 
